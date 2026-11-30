@@ -183,7 +183,14 @@ header.site .cta:hover{background:var(--c-green);color:var(--c-purple)!important
   width:min(320px, 88vw);
   border:1px solid var(--c-border);
   border-radius:18px;box-shadow:var(--shadow-lg);
-  display:none;overflow:hidden;z-index:2000;
+  display:none;z-index:2000;
+  /* Bound the panel to the viewport below the header and let it scroll,
+     so every link stays reachable on short screens (e.g. 454x312). */
+  max-height:calc(100vh - 84px);
+  max-height:calc(100dvh - 84px);
+  overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
 }
 .drawer.open{display:block;animation:drawerIn .22s var(--ease)}
 @keyframes drawerIn{from{transform:translateY(-8px);opacity:0}to{transform:translateY(0);opacity:1}}
@@ -301,6 +308,11 @@ p.lead{font-size:var(--fs-lead);color:var(--c-text-soft);max-width:68ch}
   animation:scrollNudge 1.8s var(--ease) infinite;
 }
 @keyframes scrollNudge{0%,100%{transform:scaleY(1);opacity:.7}50%{transform:scaleY(0.5);opacity:.3}}
+/* Short viewports: the absolutely-positioned cue collides with the hero copy/CTAs.
+   Hide it there; tall screens keep the original design. */
+@media (max-height: 760px){
+  .hero-home .scroll-hint{display:none}
+}
 
 /* -------- Hero (inner pages) -------- */
 .hero-inner{
@@ -664,12 +676,17 @@ footer.site .bottom{
 }
 footer.site .bottom .tag{color:var(--c-green);font-weight:600;letter-spacing:.08em}
 
-/* -------- Reveal animation -------- */
-.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s var(--ease), transform .7s var(--ease)}
-.reveal.in{opacity:1;transform:none}
+/* -------- Reveal animation (progressive enhancement) --------
+   Content is visible by default. scripts.js adds .reveal-ready to <html> only
+   when IntersectionObserver exists and the user has not asked for reduced
+   motion; only then are not-yet-seen elements hidden, and they are revealed
+   well before entering the viewport so a quick scroll never shows blank blocks. */
+html.reveal-ready .reveal{transition:opacity .55s var(--ease), transform .55s var(--ease)}
+html.reveal-ready .reveal:not(.in){opacity:0;transform:translateY(20px)}
 
 /* Staggered reveal for service cards (driven by --i index set inline) */
-.services .service-card.reveal{transition-delay:calc(var(--i, 0) * 80ms)}
+html.reveal-ready .services .service-card.reveal{transition-delay:calc(var(--i, 0) * 60ms)}
+html.reveal-ready .reveal.reveal-instant{transition:none!important}
 
 /* -------- Homepage scroll polish -------- */
 
@@ -1217,9 +1234,8 @@ body.svc-creative main#main::after{
 .partner img.logo-tile{max-height:66%;border-radius:14px}
 @media (max-width:720px){.partner-grid{grid-template-columns:repeat(2,1fr)}.partner:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}}
 
-/* Services: 3D rise-in on the homepage */
-.home .services-6 .service-card.reveal{transform:perspective(900px) translateY(60px) rotateX(14deg);transform-origin:50% 100%}
-.home .services-6 .service-card.reveal.in{transform:none}
+/* Services: 3D rise-in on the homepage (only when reveal is enabled) */
+html.reveal-ready .home .services-6 .service-card.reveal:not(.in){transform:perspective(900px) translateY(60px) rotateX(14deg);transform-origin:50% 100%}
 
 @media (prefers-reduced-motion: reduce){
   .home .hero-home{position:relative}

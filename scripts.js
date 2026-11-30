@@ -57,15 +57,39 @@
     });
   });
 
-  // ---------- Reveal on scroll ----------
+  // ---------- Reveal on scroll (progressive enhancement) ----------
+  // Elements are visible by default (see styles.css). We only opt in to the
+  // hide-then-reveal effect when IntersectionObserver is available and the
+  // user has not requested reduced motion. Anything already on screen or
+  // above it is marked revealed immediately, and the observer fires ~25% of a
+  // viewport early so fast scrolling doesn't expose empty blocks.
   const toReveal = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && toReveal.length) {
+  const revealReduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (toReveal.length && 'IntersectionObserver' in window && !revealReduce) {
+    const vh = window.innerHeight || 800;
+    toReveal.forEach(el => {
+      if (el.getBoundingClientRect().top < vh * 1.1) el.classList.add('in');
+    });
+    document.documentElement.classList.add('reveal-ready');
+    // Track scroll speed: during a quick scroll, show content instantly
+    // instead of animating it in from blank.
+    let lastRY = window.scrollY, lastRT = performance.now(), speed = 0;
+    window.addEventListener('scroll', () => {
+      const now = performance.now(), dy = Math.abs(window.scrollY - lastRY);
+      speed = dy / Math.max(1, now - lastRT); // px per ms
+      lastRY = window.scrollY; lastRT = now;
+    }, { passive: true });
     const io = new IntersectionObserver(entries => {
+      const fast = speed > 1.2 && (performance.now() - lastRT) < 150;
       entries.forEach(e => {
-        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+        // Reveal when entering, or if it was skipped past during a fast scroll.
+        if (e.isIntersecting || e.boundingClientRect.top < 0) {
+          if (fast || e.boundingClientRect.top < 0) e.target.classList.add('reveal-instant');
+          e.target.classList.add('in'); io.unobserve(e.target);
+        }
       });
-    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-    toReveal.forEach(el => io.observe(el));
+    }, { threshold: 0, rootMargin: '0px 0px 25% 0px' });
+    toReveal.forEach(el => { if (!el.classList.contains('in')) io.observe(el); });
   } else {
     toReveal.forEach(el => el.classList.add('in'));
   }
